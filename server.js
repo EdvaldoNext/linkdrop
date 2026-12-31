@@ -2,52 +2,14 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
-function moduloReserva(nome, err) {
-    console.error(`[modulo] ${nome}`, err && err.message ? err.message : err);
-    const falha = async (_req, res) => {
-        if (res && !res.headersSent) res.status(500).json({ erro: 'Este recurso está indisponível agora.' });
-    };
-    return {
-        combina: () => false,
-        info: async () => { throw new Error('Este recurso está indisponível agora.'); },
-        stream: falha,
-        merge: falha,
-    };
-}
-
-function carregarYoutube() {
-    try { return require('./modulos/youtube'); } catch (err) { return moduloReserva('youtube', err); }
-}
-function carregarInstagram() {
-    try { return require('./modulos/instagram'); } catch (err) { return moduloReserva('instagram', err); }
-}
-function carregarTwitter() {
-    try { return require('./modulos/twitter'); } catch (err) { return moduloReserva('twitter', err); }
-}
-function carregarFacebook() {
-    try { return require('./modulos/facebook'); } catch (err) { return moduloReserva('facebook', err); }
-}
-function carregarTiktok() {
-    try { return require('./modulos/tiktok'); } catch (err) { return moduloReserva('tiktok', err); }
-}
-function carregarXvideos() {
-    try { return require('./modulos/xvideos'); } catch (err) { return moduloReserva('xvideos', err); }
-}
-function carregarOutros() {
-    try { return require('./modulos/outros'); } catch (err) { return moduloReserva('outros', err); }
-}
-function carregarArquivo() {
-    try { return require('./modulos/arquivo'); } catch (err) { return moduloReserva('arquivo', err); }
-}
-
-const youtube = carregarYoutube();
-const instagram = carregarInstagram();
-const twitter = carregarTwitter();
-const facebook = carregarFacebook();
-const tiktok = carregarTiktok();
-const xvideos = carregarXvideos();
-const outros = carregarOutros();
-const arquivo = carregarArquivo();
+const youtube = require('./modulos/youtube');
+const instagram = require('./modulos/instagram');
+const twitter = require('./modulos/twitter');
+const facebook = require('./modulos/facebook');
+const tiktok = require('./modulos/tiktok');
+const xvideos = require('./modulos/xvideos');
+const outros = require('./modulos/outros');
+const arquivo = require('./modulos/arquivo');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -63,7 +25,16 @@ function plataformaDe(url) {
 }
 
 app.get('/saude', (_req, res) => {
-    res.json({ ok: true });
+    const mods = {};
+    for (const nome of ['youtube', 'instagram', 'twitter', 'facebook', 'tiktok', 'xvideos', 'outros', 'arquivo', 'ffmpeg']) {
+        try {
+            require(`./modulos/${nome}`);
+            mods[nome] = 'ok';
+        } catch (err) {
+            mods[nome] = err && err.message ? err.message : String(err);
+        }
+    }
+    res.json({ ok: true, mods });
 });
 
 app.get('/info', async (req, res) => {

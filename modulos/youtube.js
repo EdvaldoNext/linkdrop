@@ -2,11 +2,17 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ffmpeg = require('fluent-ffmpeg');
-const { Ytdl } = require('@distube/ytdl-core');
 const { getExt, nomeSeguro } = require('./util');
 const { garantirFfmpeg } = require('./ffmpeg');
 
-const ytdl = new Ytdl();
+let ytdl;
+function clienteYtdl() {
+    if (!ytdl) {
+        const { Ytdl } = require('@distube/ytdl-core');
+        ytdl = new Ytdl();
+    }
+    return ytdl;
+}
 
 function combina(url) {
     return /youtube\.com|youtu\.be/i.test(url);
@@ -23,7 +29,7 @@ function salvarTemp(stream, destino) {
 }
 
 async function info(url) {
-    const dados = await ytdl.getInfo(url);
+    const dados = await clienteYtdl().getInfo(url);
     const { videoDetails } = dados;
 
     const melhorAudio = dados.formats
@@ -88,7 +94,7 @@ async function stream(req, res) {
     if (!url) return res.status(400).json({ erro: '"url" não fornecida' });
 
     const decoded = decodeURIComponent(url);
-    const dados = await ytdl.getInfo(decoded);
+    const dados = await clienteYtdl().getInfo(decoded);
     const formato = dados.formats.find(f => f.itag === parseInt(itag, 10));
     if (!formato?.url) return res.status(404).json({ erro: 'Formato não encontrado' });
 
@@ -100,7 +106,7 @@ async function stream(req, res) {
     res.setHeader('Content-Disposition', `attachment; filename="${nome}"`);
     if (formato.contentLength) res.setHeader('Content-Length', formato.contentLength);
 
-    ytdl.download(decoded, { format: formato }).pipe(res);
+    clienteYtdl().download(decoded, { format: formato }).pipe(res);
 }
 
 async function merge(req, res) {
@@ -122,7 +128,7 @@ async function merge(req, res) {
 
     try {
         const decodedUrl = decodeURIComponent(url);
-        const dados = await ytdl.getInfo(decodedUrl);
+        const dados = await clienteYtdl().getInfo(decodedUrl);
         const titulo = nomeSeguro(dados.videoDetails.title);
         const videoFmtObj = dados.formats.find(f => f.itag === parseInt(videoItag, 10));
         const audioFmtObj = dados.formats.find(f => f.itag === parseInt(audioItag, 10));
@@ -131,8 +137,8 @@ async function merge(req, res) {
         if (!audioFmtObj) throw new Error(`Formato de áudio itag=${audioItag} não encontrado`);
 
         await Promise.all([
-            salvarTemp(ytdl.download(decodedUrl, { format: videoFmtObj }), tmpVideo),
-            salvarTemp(ytdl.download(decodedUrl, { format: audioFmtObj }), tmpAudio),
+            salvarTemp(clienteYtdl().download(decodedUrl, { format: videoFmtObj }), tmpVideo),
+            salvarTemp(clienteYtdl().download(decodedUrl, { format: audioFmtObj }), tmpAudio),
         ]);
 
         if (fs.statSync(tmpVideo).size === 0 || fs.statSync(tmpAudio).size === 0) {
