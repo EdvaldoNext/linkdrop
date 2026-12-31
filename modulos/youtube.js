@@ -18,6 +18,67 @@ function combina(url) {
     return /youtube\.com|youtu\.be/i.test(url);
 }
 
+const ID_VIDEO = /^[\w-]{11}$/;
+
+function idDoYoutube(entrada) {
+    const texto = String(entrada || '').trim();
+    if (ID_VIDEO.test(texto)) return texto;
+
+    let url;
+    try {
+        url = new URL(/^https?:\/\//i.test(texto) ? texto : `https://${texto}`);
+    } catch {
+        return null;
+    }
+
+    const host = url.hostname.replace(/^www\./i, '').toLowerCase();
+    const youtube = host === 'youtu.be'
+        || host === 'youtube.com'
+        || host.endsWith('.youtube.com')
+        || host === 'youtube-nocookie.com'
+        || host.endsWith('.youtube-nocookie.com');
+    if (!youtube) return null;
+
+    if (host === 'youtu.be') {
+        const id = url.pathname.split('/').filter(Boolean)[0];
+        return ID_VIDEO.test(id) ? id : null;
+    }
+
+    const v = url.searchParams.get('v');
+    if (v && ID_VIDEO.test(v)) return v;
+
+    const caminho = url.pathname.match(/^\/(?:shorts|embed|live|v|e)\/([\w-]{11})(?:\/|$)/);
+    if (caminho) return caminho[1];
+
+    const lista = url.searchParams.get('list') || '';
+    if (/^RD/i.test(lista) && !/^RDCLAK/i.test(lista)) {
+        const mix = lista.match(/([\w-]{11})$/);
+        if (mix && ID_VIDEO.test(mix[1])) return mix[1];
+    }
+
+    return null;
+}
+
+function urlDoVideo(entrada) {
+    const id = idDoYoutube(entrada);
+    if (id) return `https://www.youtube.com/watch?v=${id}`;
+    if (/youtube\.com\/playlist/i.test(entrada) || /[?&]list=/i.test(entrada)) {
+        throw new Error('Este link é de uma playlist. Abra o vídeo e copie o link dele.');
+    }
+    return entrada;
+}
+
+function erroAmigavel(err) {
+    const msg = String(err && err.message || err || '');
+    if (/not a bot|Sign in to confirm/i.test(msg)) {
+        return 'O YouTube bloqueou este servidor. No computador, use o LinkDrop local.';
+    }
+    if (/Not a YouTube video URL/i.test(msg)) {
+        return 'Este link do YouTube não é de um vídeo. Abra o vídeo e copie o link dele.';
+    }
+    return msg;
+}
+
 function salvarTemp(stream, destino) {
     return new Promise((resolve, reject) => {
         const writer = fs.createWriteStream(destino);
@@ -29,7 +90,13 @@ function salvarTemp(stream, destino) {
 }
 
 async function info(url) {
-    const dados = await (await clienteYtdl()).getInfo(url);
+    let dados;
+    try {
+        url = urlDoVideo(url);
+        dados = await (await clienteYtdl()).getInfo(url);
+    } catch (err) {
+        throw new Error(erroAmigavel(err));
+    }
     const { videoDetails } = dados;
 
     const melhorAudio = dados.formats
@@ -93,9 +160,14 @@ async function stream(req, res) {
     const { itag, url } = req.query;
     if (!url) return res.status(400).json({ erro: '"url" não fornecida' });
 
-    const decoded = decodeURIComponent(url);
-    const ytdl = await clienteYtdl();
-    const dados = await ytdl.getInfo(decoded);
+    let decoded, ytdl, dados;
+    try {
+        decoded = urlDoVideo(decodeURIComponent(url));
+        ytdl = await clienteYtdl();
+        dados = await ytdl.getInfo(decoded);
+    } catch (err) {
+        throw new Error(erroAmigavel(err));
+    }
     const formato = dados.formats.find(f => f.itag === parseInt(itag, 10));
     if (!formato?.url) return res.status(404).json({ erro: 'Formato não encontrado' });
 
@@ -128,7 +200,7 @@ async function merge(req, res) {
     };
 
     try {
-        const decodedUrl = decodeURIComponent(url);
+        const decodedUrl = urlDoVideo(decodeURIComponent(url));
         const ytdl = await clienteYtdl();
         const dados = await ytdl.getInfo(decodedUrl);
         const titulo = nomeSeguro(dados.videoDetails.title);
@@ -176,7 +248,7 @@ async function merge(req, res) {
         });
     } catch (err) {
         limpar();
-        throw err;
+        throw new Error(erroAmigavel(err));
     }
 }
 
