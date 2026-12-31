@@ -2,11 +2,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ffmpeg = require('fluent-ffmpeg');
-const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
 const { Ytdl } = require('@distube/ytdl-core');
 const { getExt, nomeSeguro } = require('./util');
+const { garantirFfmpeg } = require('./ffmpeg');
 
-ffmpeg.setFfmpegPath(ffmpegPath);
 const ytdl = new Ytdl();
 
 function combina(url) {
@@ -139,6 +138,8 @@ async function merge(req, res) {
         if (fs.statSync(tmpVideo).size === 0 || fs.statSync(tmpAudio).size === 0) {
             throw new Error('Um dos arquivos temp está vazio');
         }
+
+        garantirFfmpeg();
 
         const precisaTranscodar = videoFmtObj.container === 'webm' || videoFmtObj.mimeType?.includes('webm');
         const videoOpts = precisaTranscodar

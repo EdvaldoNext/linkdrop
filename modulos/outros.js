@@ -6,8 +6,8 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const axios = require('axios');
-const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
 const { nomeSeguro } = require('./util');
+const { caminhoFfmpeg } = require('./ffmpeg');
 
 const executar = promisify(execFile);
 const COOKIES = path.join(__dirname, '..', 'cookies.txt');
@@ -69,7 +69,7 @@ function argsBase() {
         '-m', 'yt_dlp',
         '--no-warnings',
         '--no-playlist',
-        '--ffmpeg-location', ffmpegPath,
+        '--ffmpeg-location', caminhoFfmpeg() || 'ffmpeg',
         ...(logado ? ['--cookies', COOKIES] : []),
     ];
 }

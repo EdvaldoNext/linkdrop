@@ -2,17 +2,34 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
-const youtube = require('./modulos/youtube');
-const instagram = require('./modulos/instagram');
-const twitter = require('./modulos/twitter');
-const facebook = require('./modulos/facebook');
-const tiktok = require('./modulos/tiktok');
-const xvideos = require('./modulos/xvideos');
-const outros = require('./modulos/outros');
-const arquivo = require('./modulos/arquivo');
+function carregarModulo(caminho) {
+    try {
+        return require(caminho);
+    } catch (err) {
+        console.error(`[modulo] ${caminho}`, err && err.message ? err.message : err);
+        const falha = async (_req, res) => {
+            if (res && !res.headersSent) res.status(500).json({ erro: 'Este recurso está indisponível agora.' });
+        };
+        return {
+            combina: () => false,
+            info: async () => { throw new Error('Este recurso está indisponível agora.'); },
+            stream: falha,
+            merge: falha,
+        };
+    }
+}
+
+const youtube = carregarModulo('./modulos/youtube');
+const instagram = carregarModulo('./modulos/instagram');
+const twitter = carregarModulo('./modulos/twitter');
+const facebook = carregarModulo('./modulos/facebook');
+const tiktok = carregarModulo('./modulos/tiktok');
+const xvideos = carregarModulo('./modulos/xvideos');
+const outros = carregarModulo('./modulos/outros');
+const arquivo = carregarModulo('./modulos/arquivo');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use('/js', express.static(path.join(__dirname, 'js')));
@@ -104,6 +121,10 @@ app.get('/:arquivo', (req, res, next) => {
     res.sendFile(path.join(__dirname, req.params.arquivo));
 });
 
-app.listen(PORT, () => {
-    console.log(`\nServidor rodando em http://localhost:${PORT}\n`);
-});
+if (!process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`\nServidor rodando em http://localhost:${PORT}\n`);
+    });
+}
+
+module.exports = app;

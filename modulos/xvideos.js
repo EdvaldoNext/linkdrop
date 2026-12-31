@@ -3,10 +3,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ffmpeg = require('fluent-ffmpeg');
-const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
 const { decodeHtml, nomeSeguro, hostPermitido, enviarStream } = require('./util');
-
-ffmpeg.setFfmpegPath(ffmpegPath);
+const { garantirFfmpeg } = require('./ffmpeg');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -219,6 +217,8 @@ async function merge(req, res) {
         }
 
         fs.writeFileSync(listaPath, arquivos.map(f => `file '${f.replace(/\\/g, '/')}'`).join('\n'));
+
+        garantirFfmpeg();
 
         await new Promise((resolve, reject) => {
             ffmpeg()
