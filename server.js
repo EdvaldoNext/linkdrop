@@ -25,16 +25,7 @@ function plataformaDe(url) {
 }
 
 app.get('/saude', (_req, res) => {
-    const mods = {};
-    for (const nome of ['youtube', 'instagram', 'twitter', 'facebook', 'tiktok', 'xvideos', 'outros', 'arquivo', 'ffmpeg']) {
-        try {
-            require(`./modulos/${nome}`);
-            mods[nome] = 'ok';
-        } catch (err) {
-            mods[nome] = err && err.message ? err.message : String(err);
-        }
-    }
-    res.json({ ok: true, mods });
+    res.json({ ok: true });
 });
 
 app.get('/info', async (req, res) => {
